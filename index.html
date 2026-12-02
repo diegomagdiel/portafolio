@@ -227,6 +227,16 @@ a.card:hover{border-color:var(--fg-2);transform:translateY(-2px)}
 .viewer button{font:500 12.5px var(--body);color:var(--fg);background:color-mix(in srgb,var(--surface) 85%,transparent);border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
 .viewer button[aria-pressed="true"]{border-color:var(--cad);color:var(--cad)}
 .viewer .vnext{border-color:var(--cad);color:var(--cad)}
+.viewer .vflujo{position:absolute;left:12px;top:12px;width:min(235px,calc(100% - 24px));background:color-mix(in srgb,var(--bg) 86%,transparent);border:1px solid var(--line);border-radius:8px;padding:9px 11px;font:12px/1.35 var(--body);color:var(--fg-2);display:grid;gap:7px}
+.viewer .vflujo[hidden]{display:none}
+.viewer .vflujo b{color:var(--fg);font-weight:600}
+.viewer .vflujo input[type=range]{width:100%;margin:0;accent-color:var(--cad)}
+.viewer .vflujo .vfila{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.viewer .vflujo button{padding:3px 9px;font-size:11.5px}
+.viewer .vflujo .vesc{height:8px;border-radius:4px;background:linear-gradient(90deg,#440154,#3b528b,#21918c,#5ec962,#fde725)}
+.viewer .vflujo .vtks{display:flex;justify-content:space-between;font:10.5px var(--mono);color:var(--muted);margin-top:-3px}
+.viewer .vflujo [data-lee]{font-family:var(--mono);font-size:11.5px;color:var(--fg)}
+@media (max-width:520px){.viewer .vflujo{padding:7px 9px;gap:5px;font-size:11px}}
 .viewer .vfallback{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-family:var(--mono);font-size:12.5px;text-align:center;padding:16px}
 .cat.apps{color:var(--apps);background:var(--apps-soft)}
 .ill .y{fill:var(--apps)} .ill .ys{stroke:var(--apps)}
@@ -1234,7 +1244,7 @@ figcaption{font-size:13px;color:var(--muted);padding:10px 14px;border-top:1px so
         <figure><img src="img/tesis/tunel-propuesta.png" alt="Modelo 3D del túnel modificado, con la cinta ensanchada a 1,6 m" loading="lazy"><figcaption>Propuesta: cinta de 1,6 m con cuatro carriles.</figcaption></figure>
       </div>
       <h2>Los modelos en 3D</h2>
-      <p>Compara el túnel <strong>actual</strong> con la <strong>propuesta</strong>. Apaga la carcasa para ver el interior: los ventiladores y la cinta.</p>
+      <p>Compara el túnel <strong>actual</strong> con la <strong>propuesta</strong>. Apaga la carcasa para ver el interior: los ventiladores y la cinta. Con <strong>Flujo de aire</strong> aparecen los resultados de la simulación en ANSYS CFX: un plano con la velocidad del aire, que puedes subir o bajar, y flechas que recorren las líneas de corriente y muestran cómo se mueve el aire desde los ventiladores.</p>
       <div class="viewer" data-visor data-modelos="propuesta,actual" data-modo="botones" aria-label="Visor 3D del túnel de congelación: situación actual y propuesta"></div>
 
       <h2>Cómo lo verifiqué</h2>
@@ -1495,8 +1505,8 @@ figcaption{font-size:13px;color:var(--muted);padding:10px 14px;border-top:1px so
    y arranca solo cuando su sección está visible. */
 (function(){
   var MODELOS={
-    actual:{archivo:'modelos/tunel-congelacion-actual.glb?v=2',boton:'Actual',etiqueta:'Túnel de congelación · situación actual (cinta de 0,9 m)',capa:'Carcasa'},
-    propuesta:{archivo:'modelos/tunel-congelacion-propuesta.glb?v=3',boton:'Propuesta',etiqueta:'Túnel de congelación · propuesta (cinta de 1,6 m)',capa:'Carcasa'},
+    actual:{archivo:'modelos/tunel-congelacion-actual.glb?v=2',boton:'Actual',etiqueta:'Túnel de congelación · situación actual (cinta de 0,9 m)',capa:'Carcasa',flujo:'datos/flujo-actual.json'},
+    propuesta:{archivo:'modelos/tunel-congelacion-propuesta.glb?v=3',boton:'Propuesta',etiqueta:'Túnel de congelación · propuesta (cinta de 1,6 m)',capa:'Carcasa',flujo:'datos/flujo-propuesta.json'},
     escenario:{archivo:'modelos/escenario-movil.glb',boton:'Escenario',etiqueta:'Escenario móvil desplegado · 21 × 8 m',capa:'Puerta'}
   };
   function css(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim()||'#888';}
@@ -1513,8 +1523,17 @@ figcaption{font-size:13px;color:var(--muted);padding:10px 14px;border-top:1px so
     var sel={}, sig=null;
     if(modo==='siguiente'){ sig=boton('Siguiente modelo →',null); sig.className='vnext'; btns.appendChild(sig); }
     else if(lista.length>1) lista.forEach(function(k){ sel[k]=boton(MODELOS[k].boton,false); btns.appendChild(sel[k]); });
-    var shell=boton('Carcasa',true), wire=boton('Alámbrica',false), spin=boton('Girar',true);
-    btns.appendChild(shell); btns.appendChild(wire); btns.appendChild(spin);
+    var shell=boton('Carcasa',true), wire=boton('Alámbrica',false), spin=boton('Girar',true), flujo=boton('Flujo de aire',false);
+    flujo.hidden=!lista.some(function(k){return MODELOS[k].flujo;});
+    btns.appendChild(flujo); btns.appendChild(shell); btns.appendChild(wire); btns.appendChild(spin);
+    /* panel del flujo de aire (resultados de ANSYS CFX) */
+    var pan=document.createElement('div'); pan.className='vflujo'; pan.hidden=true;
+    pan.innerHTML='<div class="vfila"><span>Plano a <b data-h>–</b></span><span data-ref></span></div>'+
+      '<input type="range" min="0" max="14" step="1" value="7" aria-label="Altura del plano de velocidades">'+
+      '<div class="vfila"><span>Mostrar</span><span><button type="button" data-p aria-pressed="true">Plano</button> <button type="button" data-l aria-pressed="true">Flechas</button></span></div>'+
+      '<div style="margin-top:2px">Velocidad del aire</div><div class="vesc"></div><div class="vtks"><span>0</span><span>10</span><span>20</span><span>30</span><span>35+ m/s</span></div>'+
+      '<div data-lee>–</div>';
+    box.appendChild(pan);
     var started=false;
     function start(){
       if(started) return; started=true;
@@ -1565,15 +1584,96 @@ figcaption{font-size:13px;color:var(--muted);padding:10px 14px;border-top:1px so
           gltf.scene.visible=(actual===k); if(actual===k) listo(k);
         },undefined,function(){fb.hidden=false;});
       }
-      Object.keys(sel).forEach(function(k){sel[k].addEventListener('click',function(){mostrar(k);});});
-      if(sig) sig.addEventListener('click',function(){mostrar(lista[(lista.indexOf(actual)+1)%lista.length]);});
+      /* Flujo de aire: planos de velocidad y líneas de corriente extraídos de los resultados de ANSYS CFX */
+      var FD={}, VESC=35, NFL=3, quieto=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      var rango=pan.querySelector('input'), bP=pan.querySelector('[data-p]'), bL=pan.querySelector('[data-l]'), lee=pan.querySelector('[data-lee]');
+      var VIR=[[68,1,84],[59,82,139],[33,145,140],[94,201,98],[253,231,37]];
+      function cmap(t){t=Math.max(0,Math.min(1,t))*4;var i=Math.min(3,Math.floor(t)),f=t-i,a=VIR[i],b=VIR[i+1];return [a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f,a[2]+(b[2]-a[2])*f];}
+      function nf(x,d){return x.toFixed(d).replace('.',',');}
+      function armarFlujo(k,d){
+        var b=atob(d.planos),arr=new Uint8Array(b.length);for(var i=0;i<b.length;i++)arr[i]=b.charCodeAt(i);
+        var nx=d.nx,nz=d.nz,H=d.paso,o=d.origen,g=new THREE.Group();
+        var x0=o[0]-H/2,x1=o[0]+(nx-1)*H+H/2,z0=o[2]-H/2,z1=o[2]+(nz-1)*H+H/2;
+        var geo=new THREE.BufferGeometry();
+        geo.setAttribute('position',new THREE.Float32BufferAttribute([x0,0,z0, x1,0,z0, x0,0,z1, x1,0,z1],3));
+        geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0, 1,0, 0,1, 1,1],2)); geo.setIndex([0,2,1, 1,2,3]);
+        var px=new Uint8Array(nx*nz*4), tex=new THREE.DataTexture(px,nx,nz,THREE.RGBAFormat); tex.magFilter=tex.minFilter=THREE.LinearFilter;
+        var plano=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({map:tex,transparent:true,side:THREE.DoubleSide,depthWrite:false}));
+        plano.renderOrder=2; g.add(plano);
+        var pos=[],col=[],lin=[],step=d.paso_linea||0.05;
+        d.lineas.forEach(function(l){
+          var P=[];for(var i=0;i<l.v.length;i++){P.push([l.p[3*i]/1000,l.p[3*i+1]/1000,l.p[3*i+2]/1000,l.v[i]/10]);}
+          for(i=0;i<P.length-1;i++){var c0=cmap(P[i][3]/VESC),c1=cmap(P[i+1][3]/VESC);
+            pos.push(P[i][0],P[i][1],P[i][2],P[i+1][0],P[i+1][1],P[i+1][2]); col.push(c0[0]/255,c0[1]/255,c0[2]/255,c1[0]/255,c1[1]/255,c1[2]/255);}
+          var nf3=NFL;lin.push({P:P,t:Array.from({length:nf3},function(_,s){return (s+Math.random()*0.5)*P.length/nf3;})});
+        });
+        var lg=new THREE.BufferGeometry(); lg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); lg.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+        var lineas=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,opacity:0.22,depthWrite:false})); g.add(lineas);
+        /* flechas que viajan por las líneas de corriente, orientadas y coloreadas según la velocidad */
+        var cono=new THREE.ConeGeometry(0.05,0.17,10); cono.translate(0,-0.03,0);
+        var puntos=new THREE.InstancedMesh(cono,new THREE.MeshBasicMaterial({color:0xffffff}),lin.length*NFL);
+        puntos.instanceMatrix.setUsage(THREE.DynamicDrawUsage); for(var i=0;i<lin.length*NFL;i++)puntos.setColorAt(i,new THREE.Color(1,1,1)); g.add(puntos);
+        var ini=0,best=1e9; d.niveles.forEach(function(y,i){var e=Math.abs(y-d.ref);if(e<best){best=e;ini=i;}});
+        FD[k]={d:d,arr:arr,px:px,tex:tex,plano:plano,lineas:lineas,puntos:puntos,lin:lin,g:g,ini:ini,nivel:ini};
+        scene.add(g); pintarNivel(k,ini);
+      }
+      function pintarNivel(k,i){
+        var F=FD[k],d=F.d,n=d.nx*d.nz,off=i*n;F.nivel=i;
+        for(var j=0;j<n;j++){var q=F.arr[off+j],p=4*j; if(q===255){F.px[p+3]=0;continue;} var c=cmap(q*d.vmax/254/VESC); F.px[p]=c[0];F.px[p+1]=c[1];F.px[p+2]=c[2];F.px[p+3]=235;}
+        F.tex.needsUpdate=true; F.plano.position.y=d.origen[1]+d.niveles[i];
+        rango.max=d.niveles.length-1; rango.value=i;
+        pan.querySelector('[data-h]').textContent=nf(d.niveles[i],1)+' m del piso';
+        pan.querySelector('[data-ref]').textContent=i===F.ini?'(informe)':'';
+      }
+      function flujoOn(){return flujo.getAttribute('aria-pressed')==='true';}
+      function syncFlujo(){
+        var k=actual, on=!!(flujoOn()&&MODELOS[k]&&MODELOS[k].flujo);
+        flujo.hidden=!(MODELOS[k]&&MODELOS[k].flujo); pan.hidden=!on;
+        [M.cinta,M.estructura,M.ventiladores].forEach(function(m){m.transparent=on;m.opacity=on?0.22:1;m.depthWrite=!on;m.needsUpdate=true;});
+        Object.keys(FD).forEach(function(j){FD[j].g.visible=on&&j===k;});
+        if(!on) return;
+        if(FD[k]){pintarNivel(k,FD[k].nivel);FD[k].plano.visible=bP.getAttribute('aria-pressed')==='true';FD[k].lineas.visible=bL.getAttribute('aria-pressed')==='true';FD[k].puntos.visible=FD[k].lineas.visible;moverPuntos(0,true);lee.textContent='Toca o pasa el cursor sobre el plano';return;}
+        lee.textContent='Cargando la simulación…';
+        fetch(MODELOS[k].flujo).then(function(r){if(!r.ok)throw 0;return r.json();}).then(function(d){if(!FD[k])armarFlujo(k,d);syncFlujo();})
+          .catch(function(){lee.textContent='No se pudo cargar la simulación.';});
+      }
+      flujo.addEventListener('click',function(){var on=!flujoOn();flujo.setAttribute('aria-pressed',on);
+        if(on&&shell.getAttribute('aria-pressed')==='true'){shell.setAttribute('aria-pressed',false);aplicarCarcasa();}
+        syncFlujo();});
+      rango.addEventListener('input',function(){if(FD[actual])pintarNivel(actual,+rango.value);});
+      [bP,bL].forEach(function(b){b.addEventListener('click',function(){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');syncFlujo();});});
+      var ray=new THREE.Raycaster(), ms=new THREE.Vector2();
+      function leerPunto(e){
+        var F=FD[actual]; if(!F||!flujoOn()||!F.plano.visible) return;
+        var r=canvas.getBoundingClientRect(); ms.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1); ray.setFromCamera(ms,camera);
+        var h=ray.intersectObject(F.plano)[0]; if(!h||!h.uv){return;}
+        var d=F.d,ix=Math.min(d.nx-1,Math.max(0,Math.round(h.uv.x*d.nx-0.5))),iz=Math.min(d.nz-1,Math.max(0,Math.round(h.uv.y*d.nz-0.5)));
+        var q=F.arr[F.nivel*d.nx*d.nz+iz*d.nx+ix];
+        lee.innerHTML=q===255?'Aquí no hay aire (pieza sólida)':'Velocidad aquí: <b>'+nf(q*d.vmax/254,1)+' m/s</b>';
+      }
+      canvas.addEventListener('pointermove',leerPunto); canvas.addEventListener('pointerdown',leerPunto);
+      var mT=new THREE.Matrix4(),qT=new THREE.Quaternion(),pT=new THREE.Vector3(),dT=new THREE.Vector3(),sT=new THREE.Vector3(1,1,1),UP=new THREE.Vector3(0,1,0),cT=new THREE.Color();
+      function moverPuntos(dt,forzar){
+        var F=FD[actual]; if(!F||!flujoOn()||!F.puntos.visible) return;
+        if(quieto&&!forzar) return;
+        F.lin.forEach(function(l,i){for(var s=0;s<NFL;s++){var P=l.P,t=l.t[s],j=Math.floor(t)%P.length;
+          if(!quieto){t+=dt*Math.max(0.8,P[j][3])*0.3/0.05; if(t>=P.length-1)t=0; l.t[s]=t;}
+          var j0=Math.min(Math.floor(t),P.length-2),f=t-j0,A=P[j0],B=P[j0+1],k=i*NFL+s;
+          pT.set(A[0]+(B[0]-A[0])*f,A[1]+(B[1]-A[1])*f,A[2]+(B[2]-A[2])*f); dT.set(B[0]-A[0],B[1]-A[1],B[2]-A[2]);
+          if(dT.lengthSq()<1e-10)dT.set(0,1,0); qT.setFromUnitVectors(UP,dT.normalize()); mT.compose(pT,qT,sT); F.puntos.setMatrixAt(k,mT);
+          var c=cmap((A[3]+(B[3]-A[3])*f)/VESC); F.puntos.setColorAt(k,cT.setRGB(c[0]/255,c[1]/255,c[2]/255));}});
+        F.puntos.instanceMatrix.needsUpdate=true; if(F.puntos.instanceColor)F.puntos.instanceColor.needsUpdate=true;
+      }
+      Object.keys(sel).forEach(function(k){sel[k].addEventListener('click',function(){mostrar(k);syncFlujo();});});
+      if(sig) sig.addEventListener('click',function(){mostrar(lista[(lista.indexOf(actual)+1)%lista.length]);syncFlujo();});
       function size(){var w=box.clientWidth,h=box.clientHeight; if(!w||!h) return; renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix();}
       size(); window.addEventListener('resize',size); window.addEventListener('hashchange',function(){setTimeout(size,40);});
       mostrar(lista[0]);
       wire.addEventListener('click',function(){var on=wire.getAttribute('aria-pressed')!=='true'; wire.setAttribute('aria-pressed',on);mats.forEach(function(m){m.wireframe=on;});});
       shell.addEventListener('click',function(){var on=shell.getAttribute('aria-pressed')!=='true'; shell.setAttribute('aria-pressed',on); aplicarCarcasa();});
       if(controls){spin.setAttribute('aria-pressed',controls.autoRotate);spin.addEventListener('click',function(){controls.autoRotate=!controls.autoRotate;spin.setAttribute('aria-pressed',controls.autoRotate);});}
-      (function loop(){requestAnimationFrame(loop); if(!visible(box)) return; if(controls) controls.update(); renderer.render(scene,camera);})();
+      var t0=performance.now();
+      (function loop(){requestAnimationFrame(loop); var t=performance.now(),dt=Math.min(0.05,(t-t0)/1000); t0=t; if(!visible(box)) return; moverPuntos(dt); if(controls) controls.update(); renderer.render(scene,camera);})();
     }
     return function(){ if(visible(box)) start(); };
   }
